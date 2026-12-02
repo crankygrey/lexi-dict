@@ -1,0 +1,58 @@
+name: Generate Dictionary Entries
+
+on:
+  schedule:
+    - cron: "0 */4 * * *"
+  workflow_dispatch:
+    inputs:
+      max_words:
+        description: "Max words to generate in this run (0 = all remaining)"
+        required: false
+        default: "250"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: generate-dictionary
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run batch generation
+        env:
+          GEMINI_FETCH_WORD: ${{ secrets.GEMINI_FETCH_WORD }}
+          MAX_WORDS_PER_RUN: ${{ inputs.max_words || '250' }}
+        run: python scripts/generate_full.py
+
+      - name: Commit and push progress
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if [ -f data/dictionary_entries.jsonl ]; then
+            git add data/dictionary_entries.jsonl
+            if ! git diff --cached --quiet; then
+              COUNT=$(wc -l < data/dictionary_entries.jsonl)
+              git commit -m "chore: update dictionary_entries.jsonl (${COUNT} entries)"
+              git push
+            else
+              echo "No new entries to commit."
+            fi
+          fi

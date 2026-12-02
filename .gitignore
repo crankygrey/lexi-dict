@@ -1,0 +1,13 @@
+# Large raw dump & generated SQLite binaries
+data/raw-wiktextract-data.jsonl.gz
+raw-wiktextract-data.jsonl.gz
+dist/
+*.db
+*.db.gz
+
+# Python / environment artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
